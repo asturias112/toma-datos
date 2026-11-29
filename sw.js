@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin cobertura
-const CACHE = 'sepa-tomadatos-v2';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'sepa-tomadatos-v3';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'img/logo-sepa.png', 'img/logo-bomberos.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
