@@ -1,5 +1,5 @@
 // Service worker: permite abrir la app sin cobertura
-const CACHE = 'sepa-tomadatos-v3';
+const CACHE = 'sepa-tomadatos-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'img/logo-sepa.png', 'img/logo-bomberos.png'];
 
 self.addEventListener('install', e => {
