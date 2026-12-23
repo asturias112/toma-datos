@@ -190,8 +190,6 @@ textarea{min-height:110px;resize:vertical}
   <section id="vInforme" class="oculto">
     <div class="informe" id="informe"></div>
     <div class="acciones">
-      <button class="btn prim" id="btnCompartir">Compartir / copiar</button>
-      <button class="btn" id="btnImprimir">Imprimir / PDF</button>
       <button class="btn" id="btnEditar">Editar</button>
       <button class="btn peligro" id="btnBorrar">Borrar</button>
     </div>
@@ -211,7 +209,7 @@ textarea{min-height:110px;resize:vertical}
 (function(){
 'use strict';
 const KEY='sepa_tomadatos_v1', KEY_BORR='sepa_tomadatos_borrador_v1';
-const DIAS_CONSERVACION=30; // HUECO: plazo pendiente de fijar por el SEPA
+const DIAS_CONSERVACION=30; // plazo del SEPA (23/12/2026); si cambia, basta con este número
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -291,6 +289,10 @@ function leerForm(){
   actual.lat=$('#fLat').value.trim();actual.lon=$('#fLon').value.trim();
   actual.direccion=$('#fDireccion').value.trim();actual.otros=$('#fOtros').value;
 }
+function borrador(){try{const b=JSON.parse(localStorage.getItem(KEY_BORR));return b&&b.a?b:null}catch(e){return null}}
+function conCambios(b){const a=b.a,CAMPOS=['intervencion','fecha','lat','lon','direccion','personas','vehiculos','otros','fotos'];
+  if(!b.e)return !!(a.intervencion||a.personas.length||a.vehiculos.length||a.otros.trim()||(a.fotos||[]).length);
+  const o=cargar().find(x=>x.id===b.e);return !o||CAMPOS.some(k=>JSON.stringify(a[k])!==JSON.stringify(o[k]))}
 function guardarBorrador(){if(!actual)return;leerForm();try{localStorage.setItem(KEY_BORR,JSON.stringify({a:actual,e:editandoId,o:originales}))}catch(e){}}
 
 function pintarPersonas(){
@@ -389,7 +391,7 @@ function pintarLista(){
       <div class="m">${fmtFecha(r.fecha)} · ${esc(r.direccion||(r.lat?r.lat+', '+r.lon:'sin lugar'))}</div>
       <div class="chips"><span class="chip">${r.personas.length} pers.</span>${her?`<span class="chip">${her} herido/a(s)</span>`:''}${fal?`<span class="chip">${fal} fallecido/a(s)</span>`:''}<span class="chip">${r.vehiculos.length} veh.</span>${r.otros.trim()?'<span class="chip">otros</span>':''}${(r.fotos||[]).length?`<span class="chip">📷 ${r.fotos.length}</span>`:''}</div></button>`}).join('');
   c.querySelectorAll('.reg').forEach(b=>b.addEventListener('click',()=>verInforme(b.dataset.id)));
-  $('#notaConserva').textContent=`Los datos se guardan solo en este dispositivo y se borran solos a los ${DIAS_CONSERVACION} días. Pásalos al parte y borra la toma cuando termines.`;
+  $('#notaConserva').textContent=`Los datos se guardan solo en este dispositivo y se borran solos a los ${DIAS_CONSERVACION} días. Consúltalos para hacer el parte en GESEPA.`;
   vista('vLista');
 }
 const EST={ileso:'Ileso/a',herido:'Herido/a',fallecido:'Fallecido/a'};
@@ -413,15 +415,6 @@ function verInforme(id){
     const d=document.createElement('div');d.className='foto';d.innerHTML=`<img src="${u}" alt=""><span class="hora">${fmtFecha(f.ts)}</span>`;
     d.querySelector('img').addEventListener('click',()=>verFoto(u));cf.appendChild(d)}})();
 }
-function textoPlano(r){
-  const L=[`SEPA · TOMA DE DATOS (${r.id})`,`Intervención: ${r.intervencion||'—'}`,`Fecha: ${fmtFecha(r.fecha)}`,
-    `Lugar: ${r.direccion||'—'}`,`Coordenadas: ${r.lat?r.lat+', '+r.lon:'—'}`,'',`PERSONAS (${r.personas.length})`];
-  r.personas.forEach((p,i)=>L.push(`${i+1}. ${p.nombre||'—'} · ${p.dni||'—'} · ${EST[p.estado]||'—'}`));
-  L.push('',`VEHÍCULOS (${r.vehiculos.length})`);
-  r.vehiculos.forEach((v,i)=>L.push(`${i+1}. ${v.matricula||'—'} · ${v.modelo||'—'}${v.obs?' · '+v.obs.replace(/\n/g,' '):''}`));
-  L.push('','OTROS',r.otros.trim()||'—');if((r.fotos||[]).length)L.push('',`FOTOS: ${r.fotos.length}`);return L.join('\n');
-}
-
 // ---------- acciones ----------
 function guardar(){
   leerForm();
@@ -452,20 +445,15 @@ $('#btnDescartar').addEventListener('click',()=>{if(confirm(editandoId?'¿Descar
 ['#inCamara','#inGaleria'].forEach(s=>$(s).addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)anadirFotos(fs)}));
 $('#btnNueva').addEventListener('click',abrirNueva);
 $('#btnVista').addEventListener('click',()=>{if($('#vNueva').classList.contains('oculto')){ $('#vInforme').classList.contains('oculto')?abrirNueva():pintarLista() }else{guardarBorrador();pintarLista()}});
-$('#btnImprimir').addEventListener('click',()=>window.print());
-$('#btnCompartir').addEventListener('click',async()=>{
-  const r=cargar().find(x=>x.id===verId);if(!r)return;const t=textoPlano(r);
-  if(navigator.share){try{
-    const files=[];for(const[i,id]of(r.fotos||[]).entries()){const f=await fotoLeer(id).catch(()=>null);if(f)files.push(new File([f.blob],`${r.id}_foto${i+1}.jpg`,{type:'image/jpeg'}))}
-    const datos={title:'Toma de datos '+r.id,text:t};if(files.length&&navigator.canShare&&navigator.canShare({files}))datos.files=files;
-    await navigator.share(datos);return}catch(e){if(e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(t);toast('Copiado al portapapeles')}catch(e){prompt('Copia el texto:',t)}
-});
 $('#btnEditar').addEventListener('click',()=>{const r=cargar().find(x=>x.id===verId);if(!r)return;
+  // Solo hay un borrador: si otra toma está a medias, se vuelve a ella en lugar de pisarla.
+  const b=borrador();
+  if(b&&conCambios(b)){const otra=b.e!==r.id;abrirNueva();toast(otra?'Tienes otra toma a medias: guárdala o descártala antes':'Sigues con los cambios que dejaste a medias');return}
   actual=JSON.parse(JSON.stringify(r));actual.fotos=actual.fotos||[];editandoId=r.id;originales=actual.fotos.slice();volcarAForm();cambiarTab('personas');vista('vNueva');
   $('#gpsEstado').className='gps ok';$('#gpsEstado').textContent='Posición guardada en la toma (pulsa «Volver a tomar GPS» para actualizarla)'});
 $('#btnBorrar').addEventListener('click',()=>{if(!confirm('¿Borrar definitivamente esta toma de datos del dispositivo?'))return;
   const r=cargar().find(x=>x.id===verId);(r&&r.fotos||[]).forEach(fotoBorrar);
+  const b=borrador();if(b&&b.e===verId){localStorage.removeItem(KEY_BORR);actual=null;editandoId=null;originales=[]}
   grabar(cargar().filter(x=>x.id!==verId));toast('Borrada');pintarLista()});
 window.addEventListener('pagehide',guardarBorrador);
 
